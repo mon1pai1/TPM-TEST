@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="th">
+<!-- 
+  HOW TO DEPLOY ON GITHUB:
+  1. สร้าง Repository ใหม่ใน GitHub (เช่นชื่อ maintenance-report)
+  2. สร้างไฟล์ชื่อ index.html และคัดลอกโค้ดทั้งหมดนี้ไปวาง
+  3. ไปที่ Settings > Pages
+  4. เลือก Branch: main และ Folder: / (root) แล้วกด Save
+  5. รอสักครู่ GitHub จะให้ URL สำหรับเข้าใช้งานผ่านมือถือเพื่อสแกน QR ได้ทันที
+-->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maintenance Service Report | GitHub Ready</title>
+    
+    <!-- Load external libraries via CDN -->
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap');
+        
+        :root {
+            --primary-blue: #1e40af;
+            --bg-gray: #f8fafc;
+        }
+
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: var(--bg-gray);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* ปรับปรุงการแสดงผลกล้องให้พอดีกับมือถือ */
+        #reader {
+            width: 100% !important;
+            border: none !important;
+            border-radius: 1rem;
+            overflow: hidden;
+            background: #000;
+        }
+
+        #reader video {
+            object-fit: cover !important;
+        }
+
+        /* ตกแต่งส่วนตารางให้รองรับการเลื่อนบนมือถือ */
+        .table-container {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        @media print {
+            .no-print { display: none !important; }
+            body { background-color: white; padding: 0; }
+            .shadow-xl { box-shadow: none !important; }
+            .rounded-2xl { border-radius: 0 !important; }
+        }
+
+        /* สไตล์พิเศษสำหรับปุ่มสแกนเนอร์ */
+        .scan-btn-active {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(30, 64, 175, 0.7); }
+            70% { transform: scale(1.02); box-shadow: 0 0 0 10px rgba(30, 64, 175, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(30, 64, 175, 0); }
+        }
+    </style>
+</head>
+<body class="p-2 md:p-6 lg:p-10">
+
+    <div class="max-w-5xl mx-auto bg-white shadow-xl rounded-2xl overflow-hidden border border-gray-200">
+        
+        <!-- Header -->
+        <div class="bg-blue-800 p-6 text-white flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="text-center md:text-left">
+                <h1 class="text-xl md:text-2xl font-bold uppercase tracking-wide">Maintenance Service Report</h1>
+                <p class="text-sm opacity-80 font-light italic">GitHub Pages Deployment Ready v1.1</p>
+            </div>
+            <div class="bg-white/10 p-3 rounded-lg text-center min-w-[150px]">
+                <p class="text-[10px] uppercase font-bold opacity-70">Report ID</p>
+                <p class="text-lg font-mono font-bold" id="reportIdDisplay">MSR-LOADING</p>
+            </div>
+        </div>
+
+        <div class="p-4 md:p-8 space-y-8">
+            
+            <!-- STEP 1: Selection & Scanner (No Print) -->
+            <div class="bg-blue-50/50 p-4 md:p-6 rounded-2xl border border-blue-100 no-print">
+                <div class="flex items-center mb-6 gap-3">
+                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-white text-sm font-bold">1</span>
+                    <h2 class="font-bold text-blue-900 uppercase text-sm tracking-wider">เลือกแผนกและสแกนทรัพย์สิน</h2>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                    <div class="space-y-2">
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-tighter">แผนกต้นสังกัด (Dept Group)</label>
+                        <select id="deptSelector" onchange="filterAssets()" class="w-full p-4 bg-white border-2 border-blue-100 rounded-xl focus:border-blue-500 outline-none transition-all shadow-sm text-gray-700">
+                            <option value="">-- เลือกแผนกเพื่อกรองข้อมูล --</option>
+                            <option value="WP">WP - Workshop Dept.</option>
+                            <option value="LOG">LOG - Logistics</option>
+                            <option value="OFFICE">OFFICE - Administration</option>
+                        </select>
+                    </div>
+                    <div class="flex items-end">
+                        <button onclick="openScanner()" class="w-full bg-blue-600 hover:bg-blue-700 text-white p-4 rounded-xl font-bold flex justify-center items-center transition-all shadow-lg active:scale-95 scan-btn-active">
+                            <svg class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                            กดเพื่อเริ่มสแกน QR Code
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Asset Table -->
+                <div class="table-container border border-blue-200 rounded-xl bg-white shadow-sm">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-blue-100/50 text-blue-900 uppercase text-[11px] font-bold">
+                            <tr>
+                                <th class="p-4">ID</th>
+                                <th class="p-4">Asset Description</th>
+                                <th class="p-4">Model</th>
+                                <th class="p-4">Install Date</th>
+                                <th class="p-4 text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="assetTableBody" class="divide-y divide-blue-50 text-gray-600">
+                            <tr>
+                                <td colspan="5" class="p-10 text-center text-gray-400 italic font-light">กรุณาเลือกแผนก หรือ สแกนรหัสทรัพย์สินเพื่อเริ่มต้น</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- STEP 2: Service Form -->
+            <div id="report-content" class="space-y-8 transition-opacity duration-500">
+                <div class="flex items-center mb-2 gap-3 no-print">
+                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-white text-sm font-bold">2</span>
+                    <h2 class="font-bold text-blue-900 uppercase text-sm tracking-wider">รายละเอียดการซ่อมบำรุง</h2>
+                </div>
+
+                <!-- Asset Badge Display -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-0 md:divide-x divide-gray-200 p-6 bg-gray-50 rounded-2xl border border-gray-200">
+                    <div class="p-2 text-center md:text-left">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Description</label>
+                        <p id="dispDesc" class="text-base font-bold text-gray-800 leading-tight">---</p>
+                    </div>
+                    <div class="p-2 text-center md:text-left md:pl-6">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Model / Specs</label>
+                        <p id="dispModel" class="text-base font-bold text-gray-800">---</p>
+                    </div>
+                    <div class="p-2 text-center md:text-left md:pl-6">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Installation Date</label>
+                        <p id="dispDate" class="text-base font-bold text-blue-700 underline decoration-blue-200 underline-offset-4">---</p>
+                    </div>
+                </div>
+
+                <!-- Input Details -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="space-y-3">
+                        <label class="flex items-center text-sm font-bold text-gray-700 uppercase">
+                            <span class="w-1.5 h-4 bg-red-500 mr-2 rounded-full"></span>
+                            อาการเสีย / ปัญหาที่พบ (Problem)
+                        </label>
+                        <textarea class="w-full border-2 border-gray-100 rounded-2xl p-4 h-32 focus:border-blue-500 bg-white outline-none transition-all shadow-sm" placeholder="ระบุรายละเอียดอาการ..."></textarea>
+                    </div>
+                    <div class="space-y-3">
+                        <label class="flex items-center text-sm font-bold text-gray-700 uppercase">
+                            <span class="w-1.5 h-4 bg-green-500 mr-2 rounded-full"></span>
+                            การดำเนินการแก้ไข (Action Taken)
+                        </label>
+                        <textarea class="w-full border-2 border-gray-100 rounded-2xl p-4 h-32 focus:border-blue-500 bg-white outline-none transition-all shadow-sm" placeholder="ระบุวิธีการซ่อมแซม..."></textarea>
+                    </div>
+                </div>
+
+                <!-- Signature Section -->
+                <div class="grid grid-cols-2 gap-10 pt-16 border-t mt-12">
+                    <div class="text-center">
+                        <div class="h-20 border-b-2 border-gray-100 mb-4 flex items-end justify-center">
+                            <span class="text-gray-200 text-[10px] uppercase font-bold mb-1">Signed</span>
+                        </div>
+                        <p class="text-xs font-bold text-gray-800">ผู้จัดทำ (Service Engineer)</p>
+                        <p class="text-[10px] text-gray-400 mt-1" id="currentDateDisplay"></p>
+                    </div>
+                    <div class="text-center">
+                        <div class="h-20 border-b-2 border-gray-100 mb-4 flex items-end justify-center">
+                            <span class="text-gray-200 text-[10px] uppercase font-bold mb-1">Signed</span>
+                        </div>
+                        <p class="text-xs font-bold text-gray-800">ผู้ตรวจสอบ (Customer/Manager)</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Print/Action Footer -->
+        <div class="p-6 bg-gray-50 border-t flex flex-col md:flex-row justify-between items-center gap-4 no-print">
+            <div class="flex items-center text-xs text-gray-400 font-medium">
+                <span class="inline-block w-2 h-2 bg-green-500 rounded-full mr-2 animate-pulse"></span>
+                System Live on GitHub
+            </div>
+            <div class="flex gap-3 w-full md:w-auto">
+                <button onclick="window.print()" class="flex-1 md:flex-none bg-blue-900 text-white px-10 py-4 rounded-xl font-bold hover:bg-black transition-all shadow-lg active:scale-95 flex items-center justify-center">
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
+                    พิมพ์รายงานเป็น PDF
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scanner Modal -->
+    <div id="scannerModal" class="fixed inset-0 bg-black/95 z-50 hidden flex flex-col items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl overflow-hidden shadow-2xl relative">
+            <div class="p-5 bg-gray-100 flex justify-between items-center">
+                <div class="flex items-center">
+                    <div class="w-2 h-2 bg-red-500 rounded-full mr-2 animate-ping"></div>
+                    <span class="font-bold text-gray-800">กำลังสแกนทรัพย์สิน...</span>
+                </div>
+                <button onclick="closeScanner()" class="bg-gray-200 text-gray-600 w-8 h-8 rounded-full flex items-center justify-center font-bold hover:bg-gray-300 transition-all">&times;</button>
+            </div>
+            
+            <div id="reader"></div>
+            
+            <div class="p-6 bg-white">
+                <p class="text-center text-xs text-gray-400 mb-6 italic font-light">
+                    จัดวางรหัส QR หรือ Barcode ให้อยู่ในกรอบสีแดง
+                </p>
+                <button onclick="closeScanner()" class="w-full bg-red-50 text-red-600 py-4 rounded-2xl font-bold hover:bg-red-100 transition-all border border-red-100">
+                    ยกเลิกการสแกน
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ข้อมูลจำลองฐานข้อมูลทรัพย์สิน (อ้างอิงตาม Dept)
+        const assetDatabase = [
+            { id: "100000001", desc: "Land Improvement Structure", model: "LI-A1", date: "12/05/2020", dept: "WP" },
+            { id: "140001234", desc: "Heavy Duty Pump", model: "PX-500", date: "01/01/2024", dept: "WP" },
+            { id: "140005678", desc: "Air Compressor", model: "AC-V2", date: "15/03/2023", dept: "WP" },
+            { id: "200000001", desc: "Forklift Toyota 3T", model: "8FD30", date: "20/02/2022", dept: "LOG" },
+            { id: "200000456", desc: "Hand Pallet Jack", model: "HP-25", date: "10/11/2025", dept: "LOG" },
+            { id: "190000101", desc: "Workstation PC", model: "DELL Precision", date: "05/03/2024", dept: "OFFICE" }
+        ];
+
+        let html5QrCode;
+
+        window.onload = () => {
+            // สร้าง Report ID อัตโนมัติ
+            const reportNo = 'MSR-' + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000);
+            document.getElementById('reportIdDisplay').innerText = reportNo;
+            
+            // แสดงวันที่ปัจจุบัน
+            const options = { year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('currentDateDisplay').innerText = new Date().toLocaleDateString('th-TH', options);
+        };
+
+        function filterAssets() {
+            const dept = document.getElementById('deptSelector').value;
+            const tableBody = document.getElementById('assetTableBody');
+            
+            if (!dept) {
+                tableBody.innerHTML = '<tr><td colspan="5" class="p-10 text-center text-gray-400 italic font-light">กรุณาเลือกแผนกเพื่อเริ่มต้น</td></tr>';
+                return;
+            }
+
+            const filtered = assetDatabase.filter(a => a.dept === dept);
+            tableBody.innerHTML = '';
+
+            if (filtered.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="5" class="p-10 text-center text-red-400 italic">ไม่พบข้อมูลในแผนกนี้</td></tr>';
+                return;
+            }
+
+            filtered.forEach(asset => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-blue-50/50 cursor-pointer transition-all border-l-4 border-l-transparent hover:border-l-blue-500 group";
+                tr.innerHTML = `
+                    <td class="p-4 font-mono font-bold text-blue-700">${asset.id}</td>
+                    <td class="p-4 text-gray-800 font-semibold">${asset.desc}</td>
+                    <td class="p-4 text-gray-500">${asset.model}</td>
+                    <td class="p-4 text-gray-400 text-xs">${asset.date}</td>
+                    <td class="p-4 text-center">
+                        <button type="button" onclick="selectAsset('${asset.id}')" class="bg-blue-100 text-blue-700 px-4 py-2 rounded-xl text-xs font-bold hover:bg-blue-600 hover:text-white transition-all">SELECT</button>
+                    </td>
+                `;
+                tr.onclick = (e) => { if(e.target.tagName !== 'BUTTON') selectAsset(asset.id); };
+                tableBody.appendChild(tr);
+            });
+        }
+
+        function selectAsset(id) {
+            const asset = assetDatabase.find(a => a.id === id);
+            if (asset) {
+                // อัปเดตข้อมูลบนหน้าจอ
+                document.getElementById('dispDesc').innerText = asset.desc;
+                document.getElementById('dispModel').innerText = asset.model;
+                document.getElementById('dispDate').innerText = asset.date;
+                
+                // เอฟเฟกต์การแสดงผล
+                const content = document.getElementById('report-content');
+                content.style.opacity = "0.2";
+                setTimeout(() => {
+                    content.style.opacity = "1";
+                    content.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 100);
+            }
+        }
+
+        // --- SCANNER LOGIC ---
+        async function openScanner() {
+            document.getElementById('scannerModal').classList.remove('hidden');
+            
+            // ตรวจสอบว่ามี instance เดิมอยู่หรือไม่
+            if (html5QrCode) {
+                await safeStopScanner();
+            }
+            
+            html5QrCode = new Html5Qrcode("reader");
+            
+            const config = { 
+                fps: 20, 
+                qrbox: { width: 250, height: 250 },
+                aspectRatio: 1.0
+            };
+
+            try {
+                // บังคับใช้กล้องหลัง (Environment)
+                await html5QrCode.start(
+                    { facingMode: "environment" }, 
+                    config,
+                    (decodedText) => {
+                        selectAsset(decodedText);
+                        closeScanner();
+                    }
+                );
+            } catch (err) {
+                alert("เกิดข้อผิดพลาดกับกล้อง: " + err);
+                closeScanner();
+            }
+        }
+
+        async function closeScanner() {
+            await safeStopScanner();
+            document.getElementById('scannerModal').classList.add('hidden');
+        }
+
+        async function safeStopScanner() {
+            if (html5QrCode && html5QrCode.getState() > 1) {
+                try {
+                    await html5QrCode.stop();
+                } catch (err) {
+                    console.warn("หยุดสแกนเนอร์ไม่สำเร็จ:", err);
+                }
+            }
+        }
+    </script>
+</body>
+</html>
